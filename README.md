@@ -79,7 +79,7 @@ frontend/                código original do guess_game (pasta frontend/)
 O único pré-requisito é Docker com Compose v2. Desenvolvi e testei no Docker 28.4.0 com Compose v2.39.2, em Windows 11 com WSL2. Python, Node e Postgres rodam dentro dos containers, não precisa instalar nada disso na máquina.
 
 ```bash
-git clone <url-deste-repositorio>
+git clone https://github.com/Rafasansouza/unidade1-containers-e-kubernetes.git
 cd unidade1-containers-e-kubernetes
 docker compose up -d --build
 ```
