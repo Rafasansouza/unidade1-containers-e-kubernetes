@@ -1,0 +1,12 @@
+# Montei isso no Windows. Arquivo de config ou script que vai parar dentro de uma
+# imagem Linux não pode chegar lá com CRLF, senão o NGINX reclama e shebang de .sh quebra.
+* text=auto eol=lf
+
+*.conf   text eol=lf
+*.sh     text eol=lf
+Dockerfile text eol=lf
+*.yml    text eol=lf
+
+*.png binary
+*.ico binary
+*.jpg binary

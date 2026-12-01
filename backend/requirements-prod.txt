@@ -1,0 +1,6 @@
+# Dependências que existem só por causa do container.
+# O requirements.txt original do jogo ficou intocado de propósito: o enunciado penaliza
+# mudança no fonte, e gunicorn é questão de empacotamento, não da aplicação.
+-r requirements.txt
+
+gunicorn==23.0.0

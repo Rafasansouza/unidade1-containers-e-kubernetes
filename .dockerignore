@@ -1,0 +1,17 @@
+# Contexto de build da imagem web (raiz do repositório).
+# O backend não entra aqui: quem precisa dele é o build de ./backend, com contexto próprio.
+backend/
+.git/
+.github/
+README.md
+
+frontend/node_modules/
+frontend/build/
+frontend/cypress/
+frontend/coverage/
+frontend/.gitignore
+frontend/README.md
+
+.env
+.env.example
+docker-compose.yml

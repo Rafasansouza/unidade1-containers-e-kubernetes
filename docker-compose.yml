@@ -1,0 +1,107 @@
+name: guess-game
+
+x-backend-env: &backend-env
+  # Config via app.config.from_prefixed_env(): só variáveis com prefixo FLASK_.
+  # Sem DB_TYPE explícito o default do código é dynamodb.
+  FLASK_DB_TYPE: postgres
+  FLASK_DB_HOST: db
+  FLASK_DB_NAME: ${POSTGRES_DB:-guessgame}
+  FLASK_DB_USER: ${POSTGRES_USER:-guess}
+  FLASK_DB_PASSWORD: ${POSTGRES_PASSWORD:-guesspass}
+  OTEL_SDK_DISABLED: "true"
+
+x-backend: &backend
+  image: ${BACKEND_IMAGE:-guess-backend}:${BACKEND_TAG:-1.0.0}
+  restart: unless-stopped
+  environment: *backend-env
+  depends_on:
+    db:
+      # O create_app() conecta no banco e faz raise se falhar.
+      condition: service_healthy
+  networks:
+    - frontnet
+    - backnet
+  expose:
+    - "5000"
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health')"]
+    interval: 10s
+    timeout: 3s
+    retries: 5
+    start_period: 15s
+
+services:
+  db:
+    image: postgres:${POSTGRES_TAG:-16-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-guessgame}
+      POSTGRES_USER: ${POSTGRES_USER:-guess}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-guesspass}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - backnet
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-guess} -d ${POSTGRES_DB:-guessgame}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # Uma imagem, três containers. O build fica só no backend1: os três exportando a
+  # mesma tag em paralelo fazem o build falhar com "image already exists".
+  backend1:
+    <<: *backend
+    build:
+      context: ./backend
+      args:
+        PYTHON_TAG: ${PYTHON_TAG:-3.12-slim}
+
+  backend2:
+    <<: *backend
+    pull_policy: never    # usa a imagem do backend1, não procura no Docker Hub
+
+  backend3:
+    <<: *backend
+    pull_policy: never
+
+  web:
+    build:
+      context: .                       # raiz, para alcançar nginx/default.conf
+      dockerfile: frontend/Dockerfile
+      args:
+        NODE_TAG: ${NODE_TAG:-18.17.0-alpine}
+        NGINX_TAG: ${NGINX_TAG:-1.27-alpine}
+        REACT_APP_BACKEND_URL: ${REACT_APP_BACKEND_URL:-/api}
+    image: ${WEB_IMAGE:-guess-web}:${WEB_TAG:-1.0.0}
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:80"
+    depends_on:
+      # O NGINX resolve os nomes do upstream na subida e morre com
+      # "host not found in upstream" se os containers não existirem ainda.
+      backend1:
+        condition: service_started
+      backend2:
+        condition: service_started
+      backend3:
+        condition: service_started
+    networks:
+      - frontnet
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+networks:
+  # frontnet: NGINX <-> backends.  backnet: backends <-> Postgres.
+  frontnet:
+    driver: bridge
+  backnet:
+    driver: bridge
+
+volumes:
+  pgdata:
